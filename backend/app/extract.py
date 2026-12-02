@@ -191,15 +191,24 @@ class _Libarchive:
 
 def _map_libarchive_error(message: str, *, had_password: bool) -> str:
     lower = message.lower()
-    if "incorrect passphrase" in lower or "wrong passphrase" in lower:
+    password_rejected = any(
+        phrase in lower
+        for phrase in (
+            "incorrect passphrase",
+            "wrong passphrase",
+            "incorrect password",
+            "wrong password",
+            "bad password",
+            "invalid password",
+        )
+    )
+    if password_rejected:
         return "password_incorrect" if had_password else "password_required"
-    if "passphrase required" in lower or "passphrase" in lower and "required" in lower:
+    if "passphrase" in lower and "required" in lower:
         return "password_required"
-    if "encrypted" in lower and "not supported" in lower:
+    if any(token in lower for token in ("unsupported", "not supported", "encrypt", "decrypt", "rar")):
         return "extract_unsupported"
-    if "unsupported" in lower:
-        return "extract_unsupported"
-    return "extract_unsupported" if "rar" in lower else "extract_failed"
+    return "extract_failed"
 
 
 def _extract_libarchive(
@@ -307,7 +316,8 @@ def seven_zip_command(binary: str, archive: Path, dest: Path) -> list[str]:
 
 def unrar_command(binary: str, archive: Path, dest: Path, *, with_password: bool) -> list[str]:
     # Official unrar decompression only. Never pass -p<password>.
-    command = [binary, "x", "-y", "-o+", "-idq", str(archive), str(dest) + os.sep]
+    # Do not pass -idq: newer UnRAR then hides the password failure text.
+    command = [binary, "x", "-y", "-o+", str(archive), str(dest) + os.sep]
     if not with_password:
         command.insert(2, "-p-")
     return command
@@ -368,7 +378,7 @@ def _run_tool(command: list[str], password: bytes | None, limits: Limits, tmp: P
     finally:
         if payload is not None:
             payload = b""
-    text = err.decode("utf-8", "replace")
+    text = (err + b"\n" + _out).decode("utf-8", "replace")
     if proc.returncode == 0:
         return text
     if proc.returncode < 0:
@@ -379,7 +389,22 @@ def _run_tool(command: list[str], password: bytes | None, limits: Limits, tmp: P
             raise ExtractError("extract_limit_bytes")
     lower = text.lower()
     had_password = password is not None
-    if "wrong password" in lower or "incorrect password" in lower:
+    password_rejected = any(
+        phrase in lower
+        for phrase in (
+            "wrong password",
+            "incorrect password",
+            "bad password",
+            "invalid password",
+            "password is incorrect",
+            "checksum error",
+            "crc failed",
+        )
+    )
+    # UnRAR uses exit status 11 for a password failure on current builds.
+    if proc.returncode == 11:
+        password_rejected = True
+    if password_rejected:
         raise ExtractError("password_incorrect" if had_password else "password_required")
     if "enter password" in lower:
         raise ExtractError("password_required" if not had_password else "password_incorrect")
@@ -532,7 +557,11 @@ def extract_archive(
             _extract_libarchive(archive_path, dest, password, limits, deadline)
         except ExtractError as exc:
             _reset_dir(dest)
-            if exc.code != "extract_unsupported":
+            # Newer libarchive reports some RAR/7z password failures as a generic
+            # read error. Official UnRAR / 7-Zip still classify those.
+            if exc.code not in {"extract_unsupported", "extract_failed"}:
+                raise
+            if exc.code == "extract_failed" and archive_format not in {"rar", "7z", "zip"}:
                 raise
             _fallback_extract(archive_path, dest, password, limits, archive_format)
         stats = post_validate(dest, limits, archive_size)
