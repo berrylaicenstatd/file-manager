@@ -155,6 +155,7 @@ export default function FilePage() {
               <div className="row">
                 <button className="primary" type="button" onClick={() => void extract({ useSavedPassword: true })}>{t("useSaved")}</button>
                 <button className="ghost" type="button" onClick={() => { setManual(true); setPassword(""); }}>{t("switchManual")}</button>
+                <button className="danger" type="button" onClick={() => void removePassword()}>{t("deletePassword")}</button>
               </div>
             </>
           )}

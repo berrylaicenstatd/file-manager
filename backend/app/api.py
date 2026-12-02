@@ -21,6 +21,8 @@ from app.schemas import (
     FileOut,
     JobOut,
     LoginIn,
+    SavedPasswordList,
+    SavedPasswordOut,
     ShareIn,
     ShareOut,
     UserCreate,
@@ -33,6 +35,7 @@ from app.services import (
     create_session,
     delete_owned_file,
     delete_saved_password,
+    list_saved_passwords,
     get_visible,
     has_saved_password,
     logout,
@@ -350,6 +353,16 @@ def extract_file(
 def delete_password(file_id: str, db: Session = Depends(get_db), ctx: AppContext = Depends(get_ctx), user: User = Depends(current_user)) -> dict:
     delete_saved_password(ctx, db, user, file_id)
     return {"ok": True}
+
+
+@router.get("/me/passwords", response_model=SavedPasswordList, tags=["files"])
+def saved_passwords(db: Session = Depends(get_db), user: User = Depends(current_user)) -> SavedPasswordList:
+    """Files for which the current user has a saved archive password. No secret material."""
+    items = [
+        SavedPasswordOut(file_id=file_row.id, original_filename=file_row.original_filename, updated_at=secret.updated_at)
+        for secret, file_row in list_saved_passwords(db, user)
+    ]
+    return SavedPasswordList(items=items)
 
 
 @router.get("/files/{file_id}/shares", response_model=list[ShareOut], tags=["shares"])

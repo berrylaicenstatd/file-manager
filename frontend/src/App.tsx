@@ -7,6 +7,7 @@ import AdminPage from "./pages/AdminPage";
 import FilePage from "./pages/FilePage";
 import FilesPage from "./pages/FilesPage";
 import LoginPage from "./pages/LoginPage";
+import SavedPasswordsPage from "./pages/SavedPasswordsPage";
 
 function Shell() {
   const { t, i18n } = useTranslation();
@@ -44,6 +45,7 @@ function Shell() {
               EN
             </button>
           </div>
+          <Link className="navlink" to="/passwords">{t("savedPasswords")}</Link>
           {user.role === "admin" && <Link className="navlink" to="/admin">{t("audit")}</Link>}
           <span className="who">{user.displayName}</span>
           <button className="ghost" type="button" onClick={logout}>{t("logout")}</button>
@@ -61,6 +63,7 @@ export default function App() {
       <Route element={<Shell />}>
         <Route path="/" element={<FilesPage />} />
         <Route path="/files/:id" element={<FilePage />} />
+        <Route path="/passwords" element={<SavedPasswordsPage />} />
         <Route path="/admin" element={<AdminPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

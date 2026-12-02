@@ -456,6 +456,17 @@ def request_extract(ctx: AppContext, db: Session, user: User, file_id: str, *, u
     return job
 
 
+def list_saved_passwords(db: Session, user: User) -> list[tuple[ArchiveSecret, FileRecord]]:
+    """Metadata only. Callers must not serialize ciphertext or the password."""
+    return (
+        db.query(ArchiveSecret, FileRecord)
+        .join(FileRecord, FileRecord.id == ArchiveSecret.file_id)
+        .filter(ArchiveSecret.owner_id == user.id, FileRecord.status == "stored")
+        .order_by(ArchiveSecret.updated_at.desc())
+        .all()
+    )
+
+
 def delete_saved_password(ctx: AppContext, db: Session, user: User, file_id: str) -> None:
     row = get_visible(db, user, file_id)
     secret = (

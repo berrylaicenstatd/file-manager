@@ -79,6 +79,16 @@ class ExtractIn(APIModel):
     password: str | None = None
 
 
+class SavedPasswordOut(APIModel):
+    file_id: str
+    original_filename: str
+    updated_at: datetime
+
+
+class SavedPasswordList(APIModel):
+    items: list[SavedPasswordOut]
+
+
 class JobOut(APIModel):
     id: str
     file_id: str | None

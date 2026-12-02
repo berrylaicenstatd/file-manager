@@ -72,6 +72,17 @@ def test_password_rules_and_share_isolation(app):
         meta = ada.get(f"/files/{file_id}").json()
         assert meta["hasSavedPassword"] is True
         assert "password" not in meta or meta.get("password") is None
+        listed = ada.get("/me/passwords")
+        assert listed.status_code == 200, listed.text
+        assert listed.json()["items"] == [
+            {
+                "fileId": file_id,
+                "originalFilename": "locked.zip",
+                "updatedAt": listed.json()["items"][0]["updatedAt"],
+            }
+        ]
+        assert PHRASE not in listed.text
+        assert bea.get("/me/passwords").json()["items"] == []
 
         again = ada.post(f"/files/{file_id}/extract", json={"useSavedPassword": True})
         assert again.status_code == 200, again.text

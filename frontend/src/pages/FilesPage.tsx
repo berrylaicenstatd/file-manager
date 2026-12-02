@@ -107,6 +107,21 @@ export default function FilesPage() {
     }
   }
 
+  async function deleteSaved(item: FileItem) {
+    if (!window.confirm(t("confirmDeletePassword"))) return;
+    setError("");
+    try {
+      await api(`/files/${item.id}/password`, { method: "DELETE" });
+      const updated = { ...item, hasSavedPassword: false };
+      setManual(true);
+      setPassword("");
+      setExtractTarget(updated);
+      setItems((current) => current.map((row) => (row.id === item.id ? updated : row)));
+    } catch (err) {
+      setError(err instanceof ApiError ? t(`error.${err.message}`, err.message) : t("error.internal_error"));
+    }
+  }
+
   function openExtract(item: FileItem) {
     setError("");
     setJob(null);
@@ -255,6 +270,7 @@ export default function FilesPage() {
                 <div className="row">
                   <button className="primary" type="button" onClick={() => void extract(extractTarget, { useSavedPassword: true })}>{t("useSaved")}</button>
                   <button className="ghost" type="button" onClick={() => { setManual(true); setPassword(""); }}>{t("switchManual")}</button>
+                  <button className="danger" type="button" onClick={() => void deleteSaved(extractTarget)}>{t("deletePassword")}</button>
                 </div>
               </>
             )}

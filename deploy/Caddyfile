@@ -10,7 +10,7 @@
 		max_size 2GB
 	}
 
-	@api path /auth/* /files /files/* /jobs/* /admin/* /users /users/* /health /openapi.json /docs /docs/* /redoc
+	@api path /auth/* /files /files/* /jobs/* /me/* /admin/* /users /users/* /health /openapi.json /docs /docs/* /redoc
 	handle @api {
 		reverse_proxy api:8000
 	}
