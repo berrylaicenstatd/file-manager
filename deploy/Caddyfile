@@ -1,0 +1,20 @@
+# HTTPS reverse proxy. Caddy redirects HTTP to HTTPS.
+# For a lab name, set PUBLIC_HOST and use `tls internal`.
+# For a public name inside the intranet CA, remove `tls internal` so Caddy
+# uses its automatic certificate flow, or set tls to your certificate files.
+
+{$PUBLIC_HOST:files.internal} {
+	tls internal
+	encode gzip
+	request_body {
+		max_size 2GB
+	}
+
+	@api path /auth/* /files /files/* /jobs/* /admin/* /users /users/* /health /openapi.json /docs /docs/* /redoc
+	handle @api {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy frontend:80
+	}
+}
