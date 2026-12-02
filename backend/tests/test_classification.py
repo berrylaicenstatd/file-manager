@@ -59,6 +59,23 @@ def test_zip_named_as_document_stays_archive(tmp_path, monkeypatch):
     assert detected.extractable is True
 
 
+def test_only_zip_7z_rar_are_archives(tmp_path, monkeypatch):
+    from app import classify
+
+    path = tmp_path / "archive.zip"
+    path.write_bytes(b"x")
+    for mime in ("application/gzip", "application/x-gzip", "application/x-tar", "application/x-bzip2", "application/x-xz"):
+        monkeypatch.setattr(classify, "magic_mime", lambda _path, mime=mime: mime)
+        detected = classify_path(path, "archive.zip")
+        assert detected.category == "other", mime
+        assert detected.archive_format is None
+        assert detected.extractable is False
+    monkeypatch.setattr(classify, "magic_mime", lambda _path: "application/x-7z-compressed")
+    detected = classify_path(path, "notes.tar.gz")
+    assert detected.category == "archive"
+    assert detected.archive_format == "7z"
+
+
 def test_spreadsheet_category_is_not_dropped(tmp_path, monkeypatch):
     from app import classify
 
@@ -119,7 +136,40 @@ def test_real_magic_ignores_browser_content_type(client, app, tmp_path):
     assert response.json()["category"] == "archive"
     assert response.json()["archiveFormat"] == "zip"
 
-    listed = client.get("/files", params={"type": "表格"})
-    assert listed.status_code == 200
-    listed = client.get("/files", params={"type": "spreadsheet"})
-    assert listed.status_code == 200
+    import gzip
+    import tarfile
+
+    gz_buffer = io.BytesIO()
+    with gzip.GzipFile(fileobj=gz_buffer, mode="wb") as gz:
+        gz.write(b"hello gzip")
+    gz_upload = client.post("/files", files={"file": ("notes.gz", gz_buffer.getvalue(), "application/gzip")})
+    assert gz_upload.status_code == 200, gz_upload.text
+    assert gz_upload.json()["category"] == "other"
+    assert gz_upload.json()["extractable"] is False
+
+    tar_buffer = io.BytesIO()
+    with tarfile.open(fileobj=tar_buffer, mode="w") as tar:
+        payload = b"hello tar"
+        info = tarfile.TarInfo("hello.txt")
+        info.size = len(payload)
+        tar.addfile(info, io.BytesIO(payload))
+    tar_upload = client.post("/files", files={"file": ("bundle.tar", tar_buffer.getvalue(), "application/x-tar")})
+    assert tar_upload.status_code == 200, tar_upload.text
+    assert tar_upload.json()["category"] == "other"
+    assert tar_upload.json()["extractable"] is False
+
+    def names(params: dict) -> set[str]:
+        listed = client.get("/files", params=params)
+        assert listed.status_code == 200, listed.text
+        body = listed.json()
+        assert body["total"] == len(body["items"])
+        return {item["originalFilename"] for item in body["items"]}
+
+    assert names({"type": "表格"}) == {"budget.xlsx"}
+    assert names({"type": "spreadsheet"}) == {"budget.xlsx"}
+    assert names({"type": "image"}) == {"report.xlsx"}
+    assert names({"type": "document"}) == {"photo.png"}
+    assert names({"type": "archive"}) == {"notes.docx"}
+    assert names({"type": "壓縮檔"}) == {"notes.docx"}
+    assert names({"type": "other"}) == {"notes.gz", "bundle.tar"}
+    assert names({"type": "其他"}) == {"notes.gz", "bundle.tar"}

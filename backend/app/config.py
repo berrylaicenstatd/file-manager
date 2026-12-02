@@ -59,6 +59,15 @@ class Settings(BaseSettings):
             return {key: value for key, value in data.items() if value not in ("", None)}
         return data
 
+    @model_validator(mode="after")
+    def production_requires_https_cookie(self) -> "Settings":
+        if self.environment.strip().lower() == "production" and not self.session_cookie_secure:
+            raise ValueError(
+                "ENVIRONMENT=production requires SESSION_COOKIE_SECURE=true. "
+                "Use: docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile https up --build"
+            )
+        return self
+
     @property
     def oidc_enabled(self) -> bool:
         return bool(self.oidc_issuer and self.oidc_client_id and self.oidc_client_secret and self.oidc_redirect_uri)

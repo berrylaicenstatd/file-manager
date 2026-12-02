@@ -22,6 +22,24 @@ def test_sanitize_rejects_escape(name):
     assert caught.value.code == "extract_unsafe_path"
 
 
+def test_extract_sandbox_rejects_paths_outside_work(tmp_path):
+    from app.sandbox import assert_under_work_root
+
+    root = tmp_path / "work"
+    library = tmp_path / "storage" / "ab"
+    library.mkdir(parents=True)
+    secret = library / "object"
+    secret.write_bytes(b"library")
+    job = root / "job"
+    job.mkdir(parents=True)
+    staged = job / "source.bin"
+    staged.write_bytes(b"archive")
+    assert assert_under_work_root(root, staged) == staged.resolve()
+    with pytest.raises(ExtractError) as caught:
+        assert_under_work_root(root, secret)
+    assert caught.value.code == "extract_failed"
+
+
 def test_sanitize_accepts_relative():
     assert sanitize_member_name("docs/./readme.txt") == "docs/readme.txt"
     assert sanitize_member_name("folder\\file.txt") == "folder/file.txt"

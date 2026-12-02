@@ -53,7 +53,9 @@ class FileOut(APIModel):
     owner_id: str
     original_filename: str
     mime_type: str
-    category: str = Field(description="document 文件, spreadsheet 表格, image 圖像, archive 壓縮檔, media 影音, other 其他")
+    category: str = Field(
+        description="document 文件, spreadsheet 表格, image 圖像, archive 壓縮檔 (ZIP, 7z, RAR only), media 影音, other 其他"
+    )
     size: int
     sha256: str
     created_at: datetime

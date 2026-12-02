@@ -29,8 +29,19 @@ def test_owner_grantee_and_stranger(app):
         assert bea.get(f"/files/{file_id}/download").status_code == 404
         assert bea.delete(f"/files/{file_id}").status_code == 404
         assert cy.get(f"/files/{file_id}").status_code == 404
+        bea_own = bea.post("/files", files={"file": ("bea.txt", b"bea file", "text/plain")})
+        assert bea_own.status_code == 200, bea_own.text
         shared = ada.post(f"/files/{file_id}/shares", json={"username": "bea", "permission": "read"})
         assert shared.status_code == 200, shared.text
+        bea_shared = bea.get("/files", params={"sharedWithMe": "true"})
+        assert bea_shared.status_code == 200, bea_shared.text
+        assert {item["id"] for item in bea_shared.json()["items"]} == {file_id}
+        assert bea_shared.json()["total"] == 1
+        ada_shared = ada.get("/files", params={"sharedWithMe": "true"})
+        assert ada_shared.json()["items"] == []
+        assert ada_shared.json()["total"] == 0
+        bea_all = {item["originalFilename"] for item in bea.get("/files").json()["items"]}
+        assert bea_all == {"notes.zip", "bea.txt"}
         assert bea.get(f"/files/{file_id}").status_code == 200
         assert bea.get(f"/files/{file_id}").json()["access"] == "shared"
         assert bea.get(f"/files/{file_id}/download").status_code == 200

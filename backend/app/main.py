@@ -26,7 +26,8 @@ consulted only when detection fails or returns application/octet-stream or
 another unknown result.
 
 Categories: document (文件), spreadsheet (表格), image (圖像), archive (壓縮檔),
-media (影音), other (其他). Phase 1 extracts ZIP, 7z, and RAR only.
+media (影音), other (其他). 壓縮檔 is ZIP, 7z, and RAR only. tar, gzip, and
+other containers are 其他. Phase 1 extracts ZIP, 7z, and RAR only.
 
 Saved archive passwords are envelope-encrypted. API responses, errors, and job
 records never contain password plaintext. `hasSavedPassword` is only a boolean.

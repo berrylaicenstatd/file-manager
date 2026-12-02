@@ -1,0 +1,19 @@
+# Production overlay. The process refuses ENVIRONMENT=production unless
+# SESSION_COOKIE_SECURE is true. The only supported production command is:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile https up --build
+#
+# Without --profile https, Caddy does not start and this file removes the
+# plaintext port, so the deployment is not served over HTTP.
+
+services:
+  api:
+    environment:
+      ENVIRONMENT: production
+      SESSION_COOKIE_SECURE: "true"
+  worker:
+    environment:
+      ENVIRONMENT: production
+      SESSION_COOKIE_SECURE: "true"
+  frontend:
+    ports: !override []

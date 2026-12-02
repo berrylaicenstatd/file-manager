@@ -36,6 +36,17 @@ def test_aad_binds_user_and_file_and_rotation(tmp_path, monkeypatch):
     assert file_provider.get_key("v1") == b"d" * 32
 
 
+def test_production_requires_secure_session_cookie():
+    from pydantic import ValidationError
+
+    from app.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(environment="production", session_cookie_secure=False, database_url="sqlite://")
+    settings = Settings(environment="production", session_cookie_secure=True, database_url="sqlite://")
+    assert settings.session_cookie_secure is True
+
+
 def test_missing_kek_is_rejected():
     with pytest.raises(RuntimeError):
         EnvKeyProvider("v9").get_key("v9")

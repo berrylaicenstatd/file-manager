@@ -2,7 +2,7 @@
 
 Phase 1 intranet application for signed-in users to upload files, browse them by type, and extract ZIP, 7z, and RAR archives. The interface is Traditional Chinese (Hong Kong) and English. It does not create archives, preview office files, or store objects in MinIO or a public cloud.
 
-Type detection is done on the server with libmagic. A browser Content-Type never overrides a successful detection. A file extension is used only when detection fails or the result is `application/octet-stream` or another unknown type. When the extension and the bytes disagree, the detection result wins. Categories are 文件, 表格, 圖像, 壓縮檔, 影音, and 其他.
+Type detection is done on the server with libmagic. A browser Content-Type never overrides a successful detection. A file extension is used only when detection fails or the result is `application/octet-stream` or another unknown type. When the extension and the bytes disagree, the detection result wins. Categories are 文件, 表格, 圖像, 壓縮檔, 影音, and 其他. 壓縮檔 contains only ZIP, 7z, and RAR. tar, gzip, and other containers are 其他.
 
 ## Stack
 
@@ -26,17 +26,23 @@ Uncomment and set at least:
 - `KEK_CURRENT_VERSION=v1`
 - `KEK_V1` — see below
 - `BOOTSTRAP_ADMIN_USERNAME` and `BOOTSTRAP_ADMIN_PASSWORD` for the first local administrator
-- `SESSION_COOKIE_SECURE` — leave unset or false for the local HTTP port; set it for HTTPS
+- `SESSION_COOKIE_SECURE` — leave unset for local HTTP. Production sets it to true in `docker-compose.prod.yml` and the app exits if `ENVIRONMENT=production` without it.
 
-Then:
+Local HTTP, for a workstation only:
 
 ```bash
 docker compose up --build
 ```
 
-Open `http://localhost:8080`. API docs are proxied at `http://localhost:8080/docs`.
+Open `http://localhost:8080`.
 
-HTTPS for a real intranet deployment is the Compose profile `https`, using `deploy/Caddyfile`. See `docs/deployment.md`.
+Production must use the HTTPS profile and the production overlay. That command turns on Caddy, removes the plaintext port, sets `ENVIRONMENT=production`, and sets `SESSION_COOKIE_SECURE=true`. The API refuses to start in production when the secure-cookie flag is off, so a production deployment cannot keep serving with an insecure session cookie.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile https up --build
+```
+
+See `docs/deployment.md`.
 
 ## KEK
 
@@ -56,6 +62,8 @@ KEK_V1=<paste the base64 line>
 To rotate, add `KEK_V2` with a new key, keep `KEK_V1` so old rows still decrypt, and change `KEK_CURRENT_VERSION` to `v2`. Alternatively point `KEK_FILE` at a `chmod 600` file outside the repository, with lines `v1=<base64>`. `KeyProvider` is the extension point for a departmental key service.
 
 The extract container does not receive the KEK, the database URL, or Redis. It only accepts a job over a private Unix socket: a JSON header with paths and limits, then the password bytes. Those bytes are not written to a file or placed in a command argument.
+
+The orchestrator copies the one archive into `/data/work` and asks the extract container to unpack it there. That container mounts only the scratch volume and the socket, not `/data/storage`. It rejects paths outside `WORK_PATH`. The ARQ worker still mounts the library because it has to read that one object and write the re-ingested files. A compromised worker can therefore read stored files; the unpack process cannot. Scratch directories for different jobs share the work volume.
 
 ## Verify that passwords stay out of logs and queues
 

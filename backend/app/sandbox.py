@@ -41,6 +41,15 @@ def _send_json(conn: socket.socket, payload: dict) -> None:
     conn.sendall(_HEADER.pack(len(body)) + body)
 
 
+def assert_under_work_root(root: Path, path: Path) -> Path:
+    """Reject paths outside the scratch volume, including symlink escapes."""
+    base = root.resolve()
+    resolved = path.resolve()
+    if resolved != base and base not in resolved.parents:
+        raise ExtractError("extract_failed")
+    return resolved
+
+
 def handle_connection(conn: socket.socket) -> None:
     password = bytearray()
     try:
@@ -56,9 +65,12 @@ def handle_connection(conn: socket.socket) -> None:
         if password_len:
             password = bytearray(_recv_exact(conn, password_len))
         limits = Limits.from_dict(header["limits"])
+        work_root = Path(os.environ.get("WORK_PATH", "/data/work"))
+        archive_path = assert_under_work_root(work_root, Path(header["archive_path"]))
+        dest_path = assert_under_work_root(work_root, Path(header["dest_path"]))
         stats = extract_archive(
-            Path(header["archive_path"]),
-            Path(header["dest_path"]),
+            archive_path,
+            dest_path,
             bytes(password) if password else None,
             limits,
             header.get("archive_format"),

@@ -257,6 +257,7 @@ def upload_file(
 def list_files(
     type: str | None = Query(default=None, description="Category code or 文件、表格、圖像、壓縮檔、影音、其他"),
     source_archive_id: str | None = Query(default=None, alias="sourceArchiveId"),
+    shared_with_me: bool = Query(default=False, alias="sharedWithMe"),
     limit: int = 50,
     offset: int = 0,
     db: Session = Depends(get_db),
@@ -264,7 +265,15 @@ def list_files(
 ) -> FileList:
     if limit < 1 or limit > 200 or offset < 0:
         raise AppError("validation_error", 422)
-    query = visible_files(db, user)
+    if shared_with_me:
+        shared_ids = db.query(Share.file_id).filter(Share.grantee_user_id == user.id)
+        query = db.query(FileRecord).filter(
+            FileRecord.status == "stored",
+            FileRecord.owner_id != user.id,
+            FileRecord.id.in_(shared_ids),
+        )
+    else:
+        query = visible_files(db, user)
     if type:
         category = normalize_category(type)
         if category is None:

@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # Categories: 文件, 表格, 圖像, 壓縮檔, 影音, 其他.
-# 表格 is required. 影音 is additional. Phase 1 extractable archives are ZIP, 7z, and RAR only.
+# 表格 is required. 影音 is additional.
+# 壓縮檔 / archive is ZIP, 7z, and RAR only. tar, gzip, and other containers are 其他.
 
 CATEGORIES = ("document", "spreadsheet", "image", "archive", "media", "other")
 
@@ -119,14 +120,18 @@ EXTRACTABLE_MIME = {
     "application/x-rar-compressed": "rar",
 }
 
-NON_EXTRACTABLE_ARCHIVE_MIMES = {
+# Detected or extension-fallback types that must not be labelled 壓縮檔.
+OTHER_CONTAINER_MIMES = {
     "application/gzip",
     "application/x-gzip",
     "application/x-tar",
+    "application/x-gtar",
     "application/x-bzip2",
     "application/x-xz",
     "application/zstd",
     "application/x-compress",
+    "application/x-cpio",
+    "application/x-iso9660-image",
 }
 
 
@@ -156,8 +161,8 @@ def magic_mime(path: Path) -> str | None:
 def category_for_mime(mime: str) -> tuple[str, str | None, bool]:
     if mime in EXTRACTABLE_MIME:
         return "archive", EXTRACTABLE_MIME[mime], True
-    if mime in NON_EXTRACTABLE_ARCHIVE_MIMES:
-        return "archive", None, False
+    if mime in OTHER_CONTAINER_MIMES:
+        return "other", None, False
     if mime in SPREADSHEET_MIMES:
         return "spreadsheet", None, False
     if mime in DOCUMENT_MIMES or mime.startswith("text/"):

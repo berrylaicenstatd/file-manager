@@ -1,6 +1,7 @@
-# Local HTTP on port 8080. Production HTTPS is the "https" profile (Caddy).
-# The extract service has no IP network, no KEK, and no database credentials.
-# The worker can reach only the internal network (Postgres and Redis).
+# Local HTTP on port 8080. This file is for development.
+# Production must use docker-compose.prod.yml and the https profile:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile https up --build
+# The extract sandbox has no IP network, no KEK, and no library volume.
 
 services:
   prepare-volumes:
@@ -8,9 +9,10 @@ services:
       context: .
       dockerfile: Dockerfile
     user: "0:0"
-    command: ["chown", "-R", "10001:10001", "/data", "/ipc"]
+    command: ["sh", "-c", "chown -R 10001:10001 /data/storage /data/work /ipc"]
     volumes:
-      - storage:/data
+      - storage:/data/storage
+      - work:/data/work
       - ipc:/ipc
     restart: "no"
 
@@ -54,9 +56,10 @@ services:
     cpus: "1.0"
     pids_limit: 64
     volumes:
-      - storage:/data
+      - work:/data/work
       - ipc:/ipc
     environment:
+      WORK_PATH: /data/work
       EXTRACT_SOCKET_PATH: /ipc/extract.sock
       HOME: /tmp
     depends_on:
@@ -82,9 +85,11 @@ services:
       EXTRACT_TRANSPORT: socket
       EXTRACT_SOCKET_PATH: /ipc/extract.sock
       HOME: /tmp
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
     volumes:
-      - storage:/data
-      - ipc:/ipc
+      - storage:/data/storage
+      - work:/data/work
     networks: [internal, edge]
     user: "10001:10001"
     cap_drop: [ALL]
@@ -122,8 +127,10 @@ services:
       EXTRACT_TRANSPORT: socket
       EXTRACT_SOCKET_PATH: /ipc/extract.sock
       HOME: /tmp
+      ENVIRONMENT: ${ENVIRONMENT:-development}
     volumes:
-      - storage:/data
+      - storage:/data/storage
+      - work:/data/work
       - ipc:/ipc
     networks: [internal]
     user: "10001:10001"
@@ -175,4 +182,5 @@ networks:
 volumes:
   pgdata:
   storage:
+  work:
   ipc:

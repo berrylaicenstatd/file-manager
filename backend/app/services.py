@@ -580,9 +580,13 @@ def execute_job(ctx: AppContext, job_id: str) -> None:
             register_secret(password)
         work = Path(ctx.settings.work_path) / job.id
         out = work / "out"
+        staged = work / "source.bin"
         try:
+            # Copy one object into the scratch area. The extract sandbox only mounts that area.
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ctx.storage.path_for(file_row.storage_key), staged)
             ctx.extractor.extract(
-                ctx.storage.path_for(file_row.storage_key),
+                staged,
                 out,
                 bytes(password) if password is not None else None,
                 limits_from(ctx),
