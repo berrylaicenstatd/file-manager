@@ -229,8 +229,12 @@ export default function FilesPage() {
                   <td onClick={(event) => event.stopPropagation()}>
                     <div className="actions">
                       <a className="ghost" href={`/files/${item.id}/download`}>{t("download")}</a>
-                      <button className="ghost" type="button" onClick={() => void remove(item)}>{t("delete")}</button>
-                      <button className="ghost" type="button" onClick={() => { setShareTarget(item); setShareName(""); }}>{t("share")}</button>
+                      {item.access === "owner" && (
+                        <button className="ghost" type="button" onClick={() => void remove(item)}>{t("delete")}</button>
+                      )}
+                      {item.access === "owner" && (
+                        <button className="ghost" type="button" onClick={() => { setShareTarget(item); setShareName(""); }}>{t("share")}</button>
+                      )}
                       <button className="ghost" type="button" disabled={!item.extractable} onClick={() => openExtract(item)}>{t("extract")}</button>
                     </div>
                   </td>
