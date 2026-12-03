@@ -1,0 +1,201 @@
+# Local HTTP on port 8080. This file is for development.
+# Production must use docker-compose.prod.yml and the https profile:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile https up --build
+# The extract sandbox has no IP network, no KEK, and no library volume.
+
+services:
+  prepare-volumes:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    user: "0:0"
+    command: ["sh", "-c", "chown -R 10001:10001 /data/storage /data/work /ipc"]
+    volumes:
+      - storage:/data/storage
+      - work:/data/work
+      - ipc:/ipc
+    restart: "no"
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-files}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-files}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-files} -d ${POSTGRES_DB:-files}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  extract:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.sandbox"]
+    network_mode: none
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    mem_limit: 2g
+    cpus: "1.0"
+    pids_limit: 64
+    volumes:
+      - work:/data/work
+      - ipc:/ipc
+    environment:
+      WORK_PATH: /data/work
+      EXTRACT_SOCKET_PATH: /ipc/extract.sock
+      HOME: /tmp
+    depends_on:
+      prepare-volumes:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys; sys.exit(0 if os.path.exists('/ipc/ready') else 1)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-files}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-files}
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_PATH: /data/storage
+      WORK_PATH: /data/work
+      EXTRACT_TRANSPORT: socket
+      EXTRACT_SOCKET_PATH: /ipc/extract.sock
+      HOME: /tmp
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    volumes:
+      - storage:/data/storage
+      - work:/data/work
+    networks: [internal, edge]
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+    pids_limit: 256
+    depends_on:
+      prepare-volumes:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      extract:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command:
+      - sh
+      - -c
+      - |
+        python -m app.wait_for_db
+        attempt=0
+        while [ "$$attempt" -lt 20 ]; do
+          arq app.worker.WorkerSettings && exit 0
+          attempt=$$((attempt + 1))
+          echo "worker exited before staying up; retry $$attempt" >&2
+          sleep 3
+        done
+        exit 1
+    restart: on-failure
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-files}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-files}
+      REDIS_URL: redis://redis:6379/0
+      STORAGE_PATH: /data/storage
+      WORK_PATH: /data/work
+      EXTRACT_TRANSPORT: socket
+      EXTRACT_SOCKET_PATH: /ipc/extract.sock
+      HOME: /tmp
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+    volumes:
+      - storage:/data/storage
+      - work:/data/work
+      - ipc:/ipc
+    networks: [internal]
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    mem_limit: 2g
+    cpus: "1.0"
+    pids_limit: 128
+    depends_on:
+      prepare-volumes:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      extract:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "8080:80"
+    networks: [edge]
+    depends_on: [api]
+
+  caddy:
+    profiles: ["https"]
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-files.internal}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+    networks: [edge]
+    depends_on: [api, frontend]
+
+networks:
+  internal:
+    internal: true
+  edge:
+
+volumes:
+  pgdata:
+  storage:
+  work:
+  ipc:
