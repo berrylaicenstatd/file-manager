@@ -26,6 +26,8 @@ Do not publish port 8000 or the Postgres and Redis ports. The worker network is 
 | worker | internal only | library and scratch | non-root, capabilities dropped, 2 GB, 1 CPU, KEK and database |
 | extract | none | scratch and socket only | non-root, capabilities dropped, 2 GB, 1 CPU, no KEK |
 
+The API applies database migrations before it reports healthy. The worker waits for that health check and for an Alembic version row, then retries if it still exits during startup. A fresh `docker compose up` should be able to extract without restarting the worker by hand.
+
 The worker copies the archive being extracted into `/data/work/<job>/source.bin`. The extract container mounts that scratch volume and rejects any path outside `WORK_PATH`. It does not mount `/data/storage`.
 
 Residual risk: the ARQ worker can still read the library, because re-ingest has to write the new objects there. Untrusted archive bytes are unpacked only in the extract container. Job scratch directories share one volume, so the sandbox can read another job's scratch files if the worker supplies that path. Job directories are random ids, and the worker only sends the current job's paths.

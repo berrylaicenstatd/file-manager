@@ -117,7 +117,20 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: ["arq", "app.worker.WorkerSettings"]
+    command:
+      - sh
+      - -c
+      - |
+        python -m app.wait_for_db
+        attempt=0
+        while [ "$$attempt" -lt 20 ]; do
+          arq app.worker.WorkerSettings && exit 0
+          attempt=$$((attempt + 1))
+          echo "worker exited before staying up; retry $$attempt" >&2
+          sleep 3
+        done
+        exit 1
+    restart: on-failure
     env_file: .env
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-files}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-files}
@@ -150,6 +163,8 @@ services:
       redis:
         condition: service_healthy
       extract:
+        condition: service_healthy
+      api:
         condition: service_healthy
 
   frontend:

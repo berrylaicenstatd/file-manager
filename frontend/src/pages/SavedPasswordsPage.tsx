@@ -56,7 +56,7 @@ export default function SavedPasswordsPage() {
             <tbody>
               {items.map((item) => (
                 <tr key={item.fileId}>
-                  <td><Link to={`/files/${item.fileId}`}>{item.originalFilename}</Link></td>
+                  <td><Link to={`/library/${item.fileId}`}>{item.originalFilename}</Link></td>
                   <td>{new Date(item.updatedAt).toLocaleString(i18n.language)}</td>
                   <td>
                     <button className="danger" type="button" onClick={() => void remove(item)}>{t("deletePassword")}</button>

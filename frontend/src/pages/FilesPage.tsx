@@ -218,7 +218,7 @@ export default function FilesPage() {
             </thead>
             <tbody>
               {items.map((item) => (
-                <tr key={item.id} className="clickable" onClick={() => navigate(`/files/${item.id}`)}>
+                <tr key={item.id} className="clickable" onClick={() => navigate(`/library/${item.id}`)}>
                   <td>
                     {item.originalFilename}
                     <div className="muted">{item.sourceArchiveId ? t("fromArchive") : t(`source.${item.source}`)}</div>

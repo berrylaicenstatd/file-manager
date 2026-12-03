@@ -189,7 +189,7 @@ export default function FilePage() {
           <h2>{t("extractedFiles")}</h2>
           <ul>
             {children.map((child) => (
-              <li key={child.id}><Link to={`/files/${child.id}`}>{child.originalFilename}</Link> · {t(`category.${child.category}`)}</li>
+              <li key={child.id}><Link to={`/library/${child.id}`}>{child.originalFilename}</Link> · {t(`category.${child.category}`)}</li>
             ))}
           </ul>
         </section>

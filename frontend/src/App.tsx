@@ -46,7 +46,7 @@ function Shell() {
             </button>
           </div>
           <Link className="navlink" to="/passwords">{t("savedPasswords")}</Link>
-          {user.role === "admin" && <Link className="navlink" to="/admin">{t("audit")}</Link>}
+          {user.role === "admin" && <Link className="navlink" to="/audit">{t("audit")}</Link>}
           <span className="who">{user.displayName}</span>
           <button className="ghost" type="button" onClick={logout}>{t("logout")}</button>
         </div>
@@ -62,9 +62,9 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<Shell />}>
         <Route path="/" element={<FilesPage />} />
-        <Route path="/files/:id" element={<FilePage />} />
+        <Route path="/library/:id" element={<FilePage />} />
         <Route path="/passwords" element={<SavedPasswordsPage />} />
-        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/audit" element={<AdminPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
